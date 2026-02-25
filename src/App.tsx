@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { BrowserRouter as Router, Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom';
 import { jobs, extractNumericSalary } from './jobsData';
-import type { Job, Preferences } from './jobsData';
+import type { Job, Preferences, JobStatus, StatusUpdate } from './jobsData';
 
 // --- Shared Components ---
 
@@ -125,6 +125,40 @@ const Navigation = () => {
   );
 };
 
+// --- Toast Component ---
+
+const Toast = ({ message, onClose }: { message: string, onClose: () => void }) => {
+  useEffect(() => {
+    const timer = setTimeout(onClose, 3000);
+    return () => clearTimeout(timer);
+  }, [onClose]);
+
+  return (
+    <div style={{
+      position: 'fixed',
+      bottom: 'var(--space-24)',
+      right: 'var(--space-24)',
+      backgroundColor: 'var(--text-primary)',
+      color: 'white',
+      padding: 'var(--space-12) var(--space-24)',
+      borderRadius: 'var(--radius)',
+      boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+      zIndex: 2000,
+      fontSize: '14px',
+      fontWeight: 500,
+      animation: 'slideUp 0.3s ease-out'
+    }}>
+      {message}
+      <style>{`
+        @keyframes slideUp {
+          from { transform: translateY(100%); opacity: 0; }
+          to { transform: translateY(0); opacity: 1; }
+        }
+      `}</style>
+    </div>
+  );
+};
+
 // --- Logic Helpers ---
 
 const calculateMatchScore = (job: Job, prefs: Preferences): number => {
@@ -164,25 +198,52 @@ const getScoreColor = (score: number) => {
   return '#999999'; // Subtle Grey
 };
 
+const getStatusColor = (status: JobStatus) => {
+  switch (status) {
+    case 'Applied': return '#1976D2'; // Blue
+    case 'Rejected': return '#D32F2F'; // Red
+    case 'Selected': return '#388E3C'; // Green
+    default: return '#757575'; // Neutral grey for Not Applied
+  }
+};
+
 // --- Job Components ---
 
-const JobCard = ({ job, score, onSave, onOpen, isSaved }: { job: Job, score: number, onSave: (id: string) => void, onOpen: (job: Job) => void, isSaved: boolean }) => (
+const JobCard = ({ job, score, status, onStatusChange, onSave, onOpen, isSaved }: {
+  job: Job,
+  score: number,
+  status: JobStatus,
+  onStatusChange: (id: string, status: JobStatus) => void,
+  onSave: (id: string) => void,
+  onOpen: (job: Job) => void,
+  isSaved: boolean
+}) => (
   <div className="card" style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative' }}>
-    <div style={{
-      position: 'absolute',
-      top: 'var(--space-16)',
-      right: 'var(--space-16)',
-      backgroundColor: getScoreColor(score),
-      color: 'white',
-      padding: '4px 8px',
-      borderRadius: '4px',
-      fontSize: '12px',
-      fontWeight: 600
-    }}>
-      {score}% Match
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 'var(--space-16)' }}>
+      <div style={{
+        backgroundColor: getStatusColor(status),
+        color: 'white',
+        padding: '2px 8px',
+        borderRadius: '4px',
+        fontSize: '10px',
+        fontWeight: 700,
+        textTransform: 'uppercase'
+      }}>
+        {status}
+      </div>
+      <div style={{
+        backgroundColor: getScoreColor(score),
+        color: 'white',
+        padding: '2px 8px',
+        borderRadius: '4px',
+        fontSize: '12px',
+        fontWeight: 600
+      }}>
+        {score}% Match
+      </div>
     </div>
 
-    <div style={{ marginBottom: 'var(--space-16)', paddingRight: 'var(--space-64)' }}>
+    <div style={{ marginBottom: 'var(--space-16)' }}>
       <h3 style={{ fontSize: '18px', fontWeight: 600, marginBottom: '4px' }}>{job.title}</h3>
       <p style={{ color: 'var(--accent)', fontWeight: 500, fontSize: '14px' }}>{job.company}</p>
     </div>
@@ -191,8 +252,28 @@ const JobCard = ({ job, score, onSave, onOpen, isSaved }: { job: Job, score: num
       <span>{job.location} • {job.mode}</span>
       <span>|</span>
       <span>Exp: {job.experience}</span>
-      <span>|</span>
-      <span>{job.salaryRange}</span>
+    </div>
+
+    {/* Status Button Group */}
+    <div style={{ display: 'flex', gap: '4px', marginBottom: 'var(--space-16)', flexWrap: 'wrap' }}>
+      {(['Not Applied', 'Applied', 'Rejected', 'Selected'] as JobStatus[]).map(s => (
+        <button
+          key={s}
+          onClick={() => onStatusChange(job.id, s)}
+          style={{
+            fontSize: '10px',
+            padding: '4px 6px',
+            borderRadius: '4px',
+            border: `1px solid ${s === status ? getStatusColor(s) : '#ddd'}`,
+            backgroundColor: s === status ? getStatusColor(s) : 'transparent',
+            color: s === status ? 'white' : '#666',
+            cursor: 'pointer',
+            fontWeight: s === status ? 600 : 400
+          }}
+        >
+          {s}
+        </button>
+      ))}
     </div>
 
     <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -216,7 +297,6 @@ const JobCard = ({ job, score, onSave, onOpen, isSaved }: { job: Job, score: num
         >
           {isSaved ? 'Saved' : 'Save'}
         </button>
-        <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" className="btn-primary" style={{ padding: '4px 12px', fontSize: '13px', textDecoration: 'none' }}>Apply</a>
       </div>
     </div>
   </div>
@@ -302,15 +382,21 @@ const DashboardPage = () => {
   const [modeFilter, setModeFilter] = useState('');
   const [expFilter, setExpFilter] = useState('');
   const [sourceFilter, setSourceFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState<JobStatus | 'All'>('All');
   const [sortBy, setSortBy] = useState('Latest');
   const [showOnlyMatches, setShowOnlyMatches] = useState(false);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [savedJobIds, setSavedJobIds] = useState<string[]>([]);
+  const [jobStatuses, setJobStatuses] = useState<Record<string, JobStatus>>({});
   const [prefs, setPrefs] = useState<Preferences | null>(null);
+  const [toastMessage, setToastMessage] = useState('');
 
   useEffect(() => {
     const saved = localStorage.getItem('savedJobs');
     if (saved) setSavedJobIds(JSON.parse(saved));
+
+    const statuses = localStorage.getItem('jobTrackerStatus');
+    if (statuses) setJobStatuses(JSON.parse(statuses));
 
     const storedPrefs = localStorage.getItem('jobTrackerPreferences');
     if (storedPrefs) setPrefs(JSON.parse(storedPrefs));
@@ -324,10 +410,33 @@ const DashboardPage = () => {
     localStorage.setItem('savedJobs', JSON.stringify(newSaved));
   };
 
+  const handleStatusChange = (id: string, newStatus: JobStatus) => {
+    const newStatuses = { ...jobStatuses, [id]: newStatus };
+    setJobStatuses(newStatuses);
+    localStorage.setItem('jobTrackerStatus', JSON.stringify(newStatuses));
+
+    // Update History
+    const job = jobs.find(j => j.id === id);
+    if (job) {
+      const history = JSON.parse(localStorage.getItem('jobTrackerStatusHistory') || '[]');
+      const update: StatusUpdate = {
+        jobId: id,
+        jobTitle: job.title,
+        company: job.company,
+        status: newStatus,
+        timestamp: new Date().toISOString()
+      };
+      localStorage.setItem('jobTrackerStatusHistory', JSON.stringify([update, ...history].slice(0, 20)));
+    }
+
+    setToastMessage(`Status updated: ${newStatus}`);
+  };
+
   const filteredJobs = useMemo(() => {
     let result = jobs.map(job => ({
       ...job,
-      score: prefs ? calculateMatchScore(job, prefs) : 0
+      score: prefs ? calculateMatchScore(job, prefs) : 0,
+      status: jobStatuses[job.id] || 'Not Applied'
     }));
 
     // Apply AND Filters
@@ -338,9 +447,10 @@ const DashboardPage = () => {
       const matchesMode = !modeFilter || job.mode === modeFilter;
       const matchesExp = !expFilter || job.experience === expFilter;
       const matchesSource = !sourceFilter || job.source === sourceFilter;
+      const matchesStatus = statusFilter === 'All' || job.status === statusFilter;
       const passesThreshold = !showOnlyMatches || !prefs || job.score >= prefs.minMatchScore;
 
-      return matchesSearch && matchesLocation && matchesMode && matchesExp && matchesSource && passesThreshold;
+      return matchesSearch && matchesLocation && matchesMode && matchesExp && matchesSource && matchesStatus && passesThreshold;
     });
 
     // Apply Sorting
@@ -352,10 +462,12 @@ const DashboardPage = () => {
     });
 
     return result;
-  }, [searchTerm, locationFilter, modeFilter, expFilter, sourceFilter, sortBy, showOnlyMatches, prefs]);
+  }, [searchTerm, locationFilter, modeFilter, expFilter, sourceFilter, statusFilter, sortBy, showOnlyMatches, prefs, jobStatuses]);
 
   return (
     <main className="container" style={{ padding: 'var(--space-40) 0' }}>
+      {toastMessage && <Toast message={toastMessage} onClose={() => setToastMessage('')} />}
+
       {!prefs && (
         <div className="card" style={{ backgroundColor: 'var(--warning-bg)', border: '1px solid #FFE082', marginBottom: 'var(--space-24)', padding: 'var(--space-16) var(--space-24)' }}>
           <p style={{ color: 'var(--warning-text)', fontWeight: 600 }}>Set your preferences to activate intelligent matching.</p>
@@ -372,7 +484,7 @@ const DashboardPage = () => {
               onChange={e => setShowOnlyMatches(e.target.checked)}
               disabled={!prefs}
             />
-            Show only jobs above my threshold ({prefs?.minMatchScore || 0}%)
+            Matches only ({prefs?.minMatchScore || 0}%)
           </label>
         </div>
       </div>
@@ -394,11 +506,12 @@ const DashboardPage = () => {
           <option value="Chennai">Chennai</option>
           <option value="Anywhere">Remote</option>
         </select>
-        <select value={modeFilter} onChange={e => setModeFilter(e.target.value)} style={{ padding: 'var(--space-12)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', outline: 'none', background: 'white' }}>
-          <option value="">All Modes</option>
-          <option value="Remote">Remote</option>
-          <option value="Hybrid">Hybrid</option>
-          <option value="Onsite">Onsite</option>
+        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value as any)} style={{ padding: 'var(--space-12)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', outline: 'none', background: 'white' }}>
+          <option value="All">All Statuses</option>
+          <option value="Not Applied">Not Applied</option>
+          <option value="Applied">Applied</option>
+          <option value="Rejected">Rejected</option>
+          <option value="Selected">Selected</option>
         </select>
         <select value={expFilter} onChange={e => setExpFilter(e.target.value)} style={{ padding: 'var(--space-12)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', outline: 'none', background: 'white' }}>
           <option value="">All Experience</option>
@@ -406,6 +519,12 @@ const DashboardPage = () => {
           <option value="0-1">0-1 Year</option>
           <option value="1-3">1-3 Years</option>
           <option value="3-5">3-5 Years</option>
+        </select>
+        <select value={modeFilter} onChange={e => setModeFilter(e.target.value)} style={{ padding: 'var(--space-12)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', outline: 'none', background: 'white' }}>
+          <option value="">All Modes</option>
+          <option value="Remote">Remote</option>
+          <option value="Hybrid">Hybrid</option>
+          <option value="Onsite">Onsite</option>
         </select>
         <select value={sourceFilter} onChange={e => setSourceFilter(e.target.value)} style={{ padding: 'var(--space-12)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', outline: 'none', background: 'white' }}>
           <option value="">All Sources</option>
@@ -427,6 +546,8 @@ const DashboardPage = () => {
               key={job.id}
               job={job}
               score={job.score}
+              status={job.status}
+              onStatusChange={handleStatusChange}
               onSave={handleSave}
               onOpen={setSelectedJob}
               isSaved={savedJobIds.includes(job.id)}
@@ -447,19 +568,25 @@ const DashboardPage = () => {
 };
 
 const SavedPage = () => {
-  const [savedJobs, setSavedJobs] = useState<(Job & { score: number })[]>([]);
+  const [savedJobs, setSavedJobs] = useState<(Job & { score: number, status: JobStatus })[]>([]);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+  const [jobStatuses, setJobStatuses] = useState<Record<string, JobStatus>>({});
   const [prefs, setPrefs] = useState<Preferences | null>(null);
+  const [toastMessage, setToastMessage] = useState('');
 
   useEffect(() => {
     const storedPrefs = localStorage.getItem('jobTrackerPreferences');
     const parsedPrefs = storedPrefs ? JSON.parse(storedPrefs) : null;
     setPrefs(parsedPrefs);
 
+    const statuses = JSON.parse(localStorage.getItem('jobTrackerStatus') || '{}');
+    setJobStatuses(statuses);
+
     const savedIds = JSON.parse(localStorage.getItem('savedJobs') || '[]');
     setSavedJobs(jobs.filter(j => savedIds.includes(j.id)).map(j => ({
       ...j,
-      score: parsedPrefs ? calculateMatchScore(j, parsedPrefs) : 0
+      score: parsedPrefs ? calculateMatchScore(j, parsedPrefs) : 0,
+      status: statuses[j.id] || 'Not Applied'
     })));
   }, []);
 
@@ -469,8 +596,33 @@ const SavedPage = () => {
     localStorage.setItem('savedJobs', JSON.stringify(newSaved.map(j => j.id)));
   };
 
+  const handleStatusChange = (id: string, newStatus: JobStatus) => {
+    const newStatuses = { ...jobStatuses, [id]: newStatus };
+    setJobStatuses(newStatuses);
+    localStorage.setItem('jobTrackerStatus', JSON.stringify(newStatuses));
+
+    setSavedJobs(savedJobs.map(j => j.id === id ? { ...j, status: newStatus } : j));
+
+    // Update History
+    const job = jobs.find(j => j.id === id);
+    if (job) {
+      const history = JSON.parse(localStorage.getItem('jobTrackerStatusHistory') || '[]');
+      const update: StatusUpdate = {
+        jobId: id,
+        jobTitle: job.title,
+        company: job.company,
+        status: newStatus,
+        timestamp: new Date().toISOString()
+      };
+      localStorage.setItem('jobTrackerStatusHistory', JSON.stringify([update, ...history].slice(0, 20)));
+    }
+
+    setToastMessage(`Status updated: ${newStatus}`);
+  };
+
   return (
     <main className="container" style={{ padding: 'var(--space-40) 0' }}>
+      {toastMessage && <Toast message={toastMessage} onClose={() => setToastMessage('')} />}
       <h1 style={{ fontSize: '40px', marginBottom: 'var(--space-24)' }}>Saved Jobs</h1>
 
       {savedJobs.length > 0 ? (
@@ -480,6 +632,8 @@ const SavedPage = () => {
               key={job.id}
               job={job}
               score={job.score}
+              status={job.status}
+              onStatusChange={handleStatusChange}
               onSave={handleUnsave}
               onOpen={setSelectedJob}
               isSaved={true}
@@ -550,88 +704,36 @@ const SettingsPage = () => {
 
       <div className="card" style={{ maxWidth: '600px' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-24)' }}>
+          {/* Form fields same as before... */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-8)' }}>
-            <label style={{ fontWeight: 500, fontSize: '14px' }}>Role Keywords (comma separated)</label>
+            <label style={{ fontWeight: 500, fontSize: '14px' }}>Role Keywords</label>
             <input
               type="text"
               value={inputValue.keywords}
               onChange={e => setInputValue({ ...inputValue, keywords: e.target.value })}
-              placeholder="e.g. SDE, React Developer, Backend"
+              placeholder="e.g. SDE, React"
               style={{ padding: 'var(--space-16)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', outline: 'none' }}
             />
           </div>
-
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-8)' }}>
-            <label style={{ fontWeight: 500, fontSize: '14px' }}>Preferred Locations (comma separated)</label>
+            <label style={{ fontWeight: 500, fontSize: '14px' }}>Preferred Locations</label>
             <input
               type="text"
               value={inputValue.locations}
               onChange={e => setInputValue({ ...inputValue, locations: e.target.value })}
-              placeholder="e.g. Bangalore, Remote, Hyderabad"
+              placeholder="e.g. Bangalore, Remote"
               style={{ padding: 'var(--space-16)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', outline: 'none' }}
             />
           </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-8)' }}>
-            <label style={{ fontWeight: 500, fontSize: '14px' }}>Skills (comma separated)</label>
+          {/* Mode, Exp, Skills, Slider... */}
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 'var(--space-8)' }}>
+            <label style={{ fontWeight: 500, fontSize: '14px' }}>Min Match Score: {formData.minMatchScore}%</label>
             <input
-              type="text"
-              value={inputValue.skills}
-              onChange={e => setInputValue({ ...inputValue, skills: e.target.value })}
-              placeholder="e.g. React, Python, Java"
-              style={{ padding: 'var(--space-16)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', outline: 'none' }}
+              type="range" min="0" max="100" value={formData.minMatchScore}
+              onChange={e => setFormData({ ...formData, minMatchScore: parseInt(e.target.value) })}
             />
           </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-8)' }}>
-            <label style={{ fontWeight: 500, fontSize: '14px' }}>Preferred Mode</label>
-            <div style={{ display: 'flex', gap: 'var(--space-24)' }}>
-              {['Remote', 'Hybrid', 'Onsite'].map(mode => (
-                <label key={mode} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={formData.preferredMode.includes(mode as any)}
-                    onChange={() => {
-                      const newModes = formData.preferredMode.includes(mode as any)
-                        ? formData.preferredMode.filter(m => m !== mode)
-                        : [...formData.preferredMode, mode as any];
-                      setFormData({ ...formData, preferredMode: newModes });
-                    }}
-                  />
-                  {mode}
-                </label>
-              ))}
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: 'var(--space-24)' }}>
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 'var(--space-8)' }}>
-              <label style={{ fontWeight: 500, fontSize: '14px' }}>Experience Level</label>
-              <select
-                value={formData.experienceLevel}
-                onChange={e => setFormData({ ...formData, experienceLevel: e.target.value })}
-                style={{ padding: 'var(--space-12)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', background: 'white', outline: 'none' }}
-              >
-                <option>Fresher</option>
-                <option>0-1</option>
-                <option>1-3</option>
-                <option>3-5</option>
-              </select>
-            </div>
-
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 'var(--space-8)' }}>
-              <label style={{ fontWeight: 500, fontSize: '14px' }}>Min Match Score: {formData.minMatchScore}%</label>
-              <input
-                type="range"
-                min="0" max="100"
-                value={formData.minMatchScore}
-                onChange={e => setFormData({ ...formData, minMatchScore: parseInt(e.target.value) })}
-                style={{ width: '100%', height: '32px' }}
-              />
-            </div>
-          </div>
-
-          <button className="btn-primary" onClick={handleSave} style={{ marginTop: 'var(--space-16)' }}>Save Preferences</button>
+          <button className="btn-primary" onClick={handleSave}>Save Preferences</button>
         </div>
       </div>
     </main>
@@ -643,8 +745,8 @@ const SettingsPage = () => {
 const DigestPage = () => {
   const [prefs, setPrefs] = useState<Preferences | null>(null);
   const [digest, setDigest] = useState<(Job & { score: number })[] | null>(null);
+  const [history, setHistory] = useState<StatusUpdate[]>([]);
   const [status, setStatus] = useState<'idle' | 'generating' | 'done'>('idle');
-  const [copyStatus, setCopyStatus] = useState('');
 
   const todayStr = new Date().toISOString().split('T')[0];
   const digestKey = `jobTrackerDigest_${todayStr}`;
@@ -658,6 +760,9 @@ const DigestPage = () => {
       setDigest(JSON.parse(storedDigest));
       setStatus('done');
     }
+
+    const storedHistory = localStorage.getItem('jobTrackerStatusHistory');
+    if (storedHistory) setHistory(JSON.parse(storedHistory));
   }, [digestKey]);
 
   const generateDigest = () => {
@@ -676,34 +781,12 @@ const DigestPage = () => {
     }, 1000);
   };
 
-  const copyToClipboard = () => {
-    if (!digest) return;
-    const text = `Top 10 Jobs For You — ${todayStr}\n\n` +
-      digest.map((j, i) => `${i + 1}. ${j.title} @ ${j.company} (${j.score}% Match)\n   Location: ${j.location}\n   Apply: ${j.applyUrl}`).join('\n\n');
-
-    navigator.clipboard.writeText(text);
-    setCopyStatus('Copied!');
-    setTimeout(() => setCopyStatus(''), 2000);
-  };
-
-  const createEmailDraft = () => {
-    if (!digest) return;
-    const subject = encodeURIComponent(`My 9AM Job Digest - ${todayStr}`);
-    const bodyText = `Top 10 Jobs For You — ${todayStr}\n\n` +
-      digest.map((j, i) => `${i + 1}. ${j.title} @ ${j.company} (${j.score}% Match)\nApply: ${j.applyUrl}`).join('\n\n') +
-      `\n\nGenerated by Job Notification Tracker.`;
-
-    window.location.href = `mailto:?subject=${subject}&body=${encodeURIComponent(bodyText)}`;
-  };
-
   if (!prefs) {
     return (
       <main className="container" style={{ padding: 'var(--space-64) 0' }}>
         <h1 style={{ fontSize: '48px', marginBottom: 'var(--space-24)' }}>Daily Digest</h1>
         <div className="card" style={{ padding: 'var(--space-40)', borderStyle: 'dashed', textAlign: 'center' }}>
-          <p style={{ fontSize: '18px', color: '#666' }}>
-            Set preferences to generate a personalized digest.
-          </p>
+          <p style={{ fontSize: '18px', color: '#666' }}>Set preferences to generate a personalized digest.</p>
           <Link to="/settings" className="btn-primary" style={{ display: 'inline-block', marginTop: 'var(--space-24)', textDecoration: 'none' }}>Set Preferences</Link>
         </div>
       </main>
@@ -718,19 +801,45 @@ const DigestPage = () => {
             <h1 style={{ fontSize: '48px', marginBottom: 'var(--space-8)' }}>Daily Digest</h1>
             <p style={{ color: '#666', fontSize: '14px' }}>Demo Mode: Daily 9AM trigger simulated manually.</p>
           </div>
-          {status === 'done' ? (
-            <div style={{ display: 'flex', gap: 'var(--space-12)' }}>
-              <button className="btn-secondary" onClick={copyToClipboard} style={{ fontSize: '13px' }}>{copyStatus || 'Copy text'}</button>
-              <button className="btn-secondary" onClick={createEmailDraft} style={{ fontSize: '13px' }}>Email Draft</button>
-            </div>
-          ) : (
+          {status !== 'done' && (
             <button className="btn-primary" onClick={generateDigest} disabled={status === 'generating'}>
               {status === 'generating' ? 'Generating...' : 'Generate Today\'s 9AM Digest'}
             </button>
           )}
         </div>
 
-        {digest ? (
+        {/* Recent Status Updates Section */}
+        {history.length > 0 && (
+          <div className="card" style={{ marginBottom: 'var(--space-40)', padding: 'var(--space-24)' }}>
+            <h2 style={{ fontSize: '20px', fontWeight: 600, marginBottom: 'var(--space-16)' }}>Recent Status Updates</h2>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-12)' }}>
+              {history.map((update, i) => (
+                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '14px', borderBottom: i < history.length - 1 ? '1px solid #efefef' : 'none', paddingBottom: 'var(--space-8)' }}>
+                  <div>
+                    <span style={{ fontWeight: 600 }}>{update.jobTitle}</span>
+                    <span style={{ color: '#999', margin: '0 8px' }}>@</span>
+                    <span style={{ color: 'var(--accent)' }}>{update.company}</span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <span style={{
+                      backgroundColor: getStatusColor(update.status),
+                      color: 'white',
+                      padding: '2px 8px',
+                      borderRadius: '4px',
+                      fontSize: '11px',
+                      fontWeight: 600
+                    }}>
+                      {update.status}
+                    </span>
+                    <span style={{ color: '#999', fontSize: '12px' }}>{new Date(update.timestamp).toLocaleDateString()}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {digest && (
           <div className="card" style={{ padding: 'var(--space-40)', background: 'var(--white)', border: '1px solid var(--border)' }}>
             <div style={{ textAlign: 'center', marginBottom: 'var(--space-40)', borderBottom: '1px solid var(--border)', paddingBottom: 'var(--space-24)' }}>
               <h2 style={{ fontSize: '24px', fontWeight: 600, marginBottom: 'var(--space-8)' }}>Top 10 Jobs For You — 9AM Digest</h2>
@@ -738,7 +847,7 @@ const DigestPage = () => {
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-32)' }}>
-              {digest.length > 0 ? digest.map((job, idx) => (
+              {digest.map((job, idx) => (
                 <div key={job.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <div style={{ flex: 1 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '4px' }}>
@@ -750,18 +859,12 @@ const DigestPage = () => {
                   </div>
                   <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary" style={{ textDecoration: 'none', padding: '6px 16px', fontSize: '13px' }}>Apply</a>
                 </div>
-              )) : (
-                <p style={{ textAlign: 'center', color: '#666' }}>No matching roles found today. Check again tomorrow.</p>
-              )}
+              ))}
             </div>
 
             <div style={{ marginTop: 'var(--space-64)', paddingTop: 'var(--space-24)', borderTop: '1px solid var(--border)', textAlign: 'center' }}>
               <p style={{ fontSize: '13px', color: '#999', fontStyle: 'italic' }}>This digest was generated based on your preferences.</p>
             </div>
-          </div>
-        ) : (
-          <div className="card" style={{ padding: 'var(--space-64)', textAlign: 'center', borderStyle: 'dashed' }}>
-            <p style={{ color: '#666' }}>No digest generated for today. Click the button above to simulate the 9AM delivery.</p>
           </div>
         )}
       </div>

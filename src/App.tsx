@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, Link, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom';
 
 const NavLink = ({ to, children, onClick }: { to: string, children: React.ReactNode, onClick?: () => void }) => {
   const location = useLocation();
@@ -120,11 +120,135 @@ const Navigation = () => {
   );
 };
 
-const PlaceholderPage = ({ title }: { title: string }) => (
+const LandingPage = () => {
+  const navigate = useNavigate();
+  return (
+    <main className="container" style={{ padding: 'var(--space-64) 0', textAlign: 'center' }}>
+      <h1 style={{ fontSize: '64px', marginBottom: 'var(--space-24)' }}>Stop Missing The Right Jobs.</h1>
+      <p style={{ fontSize: '20px', color: '#666', marginBottom: 'var(--space-40)', maxWidth: 'var(--max-width-text)', margin: '0 auto var(--space-40)' }}>
+        Precision-matched job discovery delivered daily at 9AM.
+      </p>
+      <button className="btn-primary" onClick={() => navigate('/settings')} style={{ fontSize: '18px', padding: 'var(--space-16) var(--space-40)' }}>
+        Start Tracking
+      </button>
+    </main>
+  );
+};
+
+const SettingsPage = () => (
   <main className="container" style={{ padding: 'var(--space-64) 0' }}>
-    <h1 style={{ fontSize: '48px', marginBottom: 'var(--space-16)' }}>{title}</h1>
-    <p style={{ fontSize: '18px', color: '#666', maxWidth: 'var(--max-width-text)' }}>
-      This section will be built in the next step.
+    <h1 style={{ fontSize: '48px', marginBottom: 'var(--space-16)' }}>Settings</h1>
+    <p style={{ fontSize: '18px', color: '#666', marginBottom: 'var(--space-40)', maxWidth: 'var(--max-width-text)' }}>
+      Define your job search criteria. We'll handle the discovery.
+    </p>
+
+    <div className="card" style={{ maxWidth: '600px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-24)' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-8)' }}>
+          <label style={{ fontWeight: 500, fontSize: '14px' }}>Role Keywords</label>
+          <input
+            type="text"
+            placeholder="e.g. Senior Frontend Engineer, Product Manager"
+            style={{
+              padding: 'var(--space-16)',
+              border: '1px solid var(--border)',
+              borderRadius: 'var(--radius)',
+              outline: 'none'
+            }}
+          />
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-8)' }}>
+          <label style={{ fontWeight: 500, fontSize: '14px' }}>Preferred Locations</label>
+          <input
+            type="text"
+            placeholder="e.g. New York, Remote, London"
+            style={{
+              padding: 'var(--space-16)',
+              border: '1px solid var(--border)',
+              borderRadius: 'var(--radius)',
+              outline: 'none'
+            }}
+          />
+        </div>
+
+        <div style={{ display: 'flex', gap: 'var(--space-24)' }}>
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 'var(--space-8)' }}>
+            <label style={{ fontWeight: 500, fontSize: '14px' }}>Mode</label>
+            <select style={{
+              padding: 'var(--space-12)',
+              border: '1px solid var(--border)',
+              borderRadius: 'var(--radius)',
+              background: 'white',
+              outline: 'none'
+            }}>
+              <option>Remote</option>
+              <option>Hybrid</option>
+              <option>Onsite</option>
+            </select>
+          </div>
+
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 'var(--space-8)' }}>
+            <label style={{ fontWeight: 500, fontSize: '14px' }}>Experience Level</label>
+            <select style={{
+              padding: 'var(--space-12)',
+              border: '1px solid var(--border)',
+              borderRadius: 'var(--radius)',
+              background: 'white',
+              outline: 'none'
+            }}>
+              <option>Entry Level</option>
+              <option>Mid Level</option>
+              <option>Senior</option>
+              <option>Principal</option>
+            </select>
+          </div>
+        </div>
+
+        <button className="btn-primary" style={{ marginTop: 'var(--space-16)' }}>Save Preferences</button>
+      </div>
+    </div>
+  </main>
+);
+
+const DashboardPage = () => (
+  <main className="container" style={{ padding: 'var(--space-64) 0' }}>
+    <h1 style={{ fontSize: '48px', marginBottom: 'var(--space-16)' }}>Dashboard</h1>
+    <div className="card" style={{ textAlign: 'center', padding: 'var(--space-64) var(--space-40)' }}>
+      <p style={{ fontSize: '18px', color: '#666' }}>
+        No jobs yet. In the next step, you will load a realistic dataset.
+      </p>
+    </div>
+  </main>
+);
+
+const SavedPage = () => (
+  <main className="container" style={{ padding: 'var(--space-64) 0' }}>
+    <h1 style={{ fontSize: '48px', marginBottom: 'var(--space-16)' }}>Saved Jobs</h1>
+    <div className="card" style={{ padding: 'var(--space-40)', borderStyle: 'dashed' }}>
+      <p style={{ fontSize: '18px', color: '#666' }}>
+        Your shortlisted opportunities will appear here. Start by exploring the dashboard once data is available.
+      </p>
+    </div>
+  </main>
+);
+
+const DigestPage = () => (
+  <main className="container" style={{ padding: 'var(--space-64) 0' }}>
+    <h1 style={{ fontSize: '48px', marginBottom: 'var(--space-16)' }}>Daily Digest</h1>
+    <div className="card" style={{ padding: 'var(--space-40)', background: 'var(--white)' }}>
+      <p style={{ fontSize: '18px', color: '#666' }}>
+        A future daily summary feature that aggregates the best matches for you every morning at 9AM.
+      </p>
+    </div>
+  </main>
+);
+
+const ProofPage = () => (
+  <main className="container" style={{ padding: 'var(--space-64) 0' }}>
+    <h1 style={{ fontSize: '48px', marginBottom: 'var(--space-16)' }}>Proof</h1>
+    <p style={{ fontSize: '18px', color: '#666' }}>
+      This page serves as a collection of artifacts and verification steps for the project build.
     </p>
   </main>
 );
@@ -172,17 +296,17 @@ const ProofFooter = () => (
 export default function App() {
   return (
     <Router>
-      <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', background: 'var(--bg)' }}>
         <Navigation />
 
         <div style={{ flex: 1 }}>
           <Routes>
-            <Route path="/" element={<PlaceholderPage title="Home" />} />
-            <Route path="/dashboard" element={<PlaceholderPage title="Dashboard" />} />
-            <Route path="/saved" element={<PlaceholderPage title="Saved" />} />
-            <Route path="/digest" element={<PlaceholderPage title="Digest" />} />
-            <Route path="/settings" element={<PlaceholderPage title="Settings" />} />
-            <Route path="/proof" element={<PlaceholderPage title="Proof" />} />
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/saved" element={<SavedPage />} />
+            <Route path="/digest" element={<DigestPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/proof" element={<ProofPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </div>

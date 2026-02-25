@@ -1,3 +1,4 @@
+@import "tailwindcss";
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@600;700&display=swap');
 
 :root {
@@ -27,7 +28,8 @@
 
   /* Interaction */
   --transition: 150ms ease-in-out;
-  --radius: 4px; /* Consistent border radius as requested */
+  --radius: 4px;
+  /* Consistent border radius as requested */
 }
 
 /* Reset & Global Styles */
@@ -46,7 +48,12 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-h1, h2, h3, h4, h5, h6 {
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
   font-family: var(--font-serif);
   font-weight: 700;
   line-height: 1.2;

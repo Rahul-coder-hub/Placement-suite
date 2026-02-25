@@ -21,6 +21,7 @@ export interface Job {
     salaryRange: string;
     applyUrl: string;
     description: string;
+    status?: JobStatus;
 }
 
 export interface Preferences {
@@ -219,4 +220,17 @@ export const extractNumericSalary = (salary: string): number => {
         return match ? parseInt(match[0]) * 12 : 0;
     }
     return 0;
+};
+
+export const calculateMatchScore = (job: Job, prefs: Preferences): number => {
+    let score = 0;
+    if (prefs.roleKeywords.some(kw => job.title.toLowerCase().includes(kw.toLowerCase()))) score += 25;
+    if (prefs.roleKeywords.some(kw => job.description.toLowerCase().includes(kw.toLowerCase()))) score += 15;
+    if (prefs.preferredLocations.some(loc => job.location.toLowerCase() === loc.toLowerCase())) score += 15;
+    if (prefs.preferredMode.includes(job.mode)) score += 10;
+    if (job.experience === prefs.experienceLevel) score += 10;
+    if (prefs.skills.some(skill => job.skills.some(s => s.toLowerCase() === skill.toLowerCase()))) score += 15;
+    if (job.postedDaysAgo <= 2) score += 5;
+    if (job.source === 'LinkedIn') score += 5;
+    return Math.min(score, 100);
 };

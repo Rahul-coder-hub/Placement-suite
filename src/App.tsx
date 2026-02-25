@@ -1,32 +1,144 @@
+import { useState } from 'react';
+import { BrowserRouter as Router, Routes, Route, Link, useLocation } from 'react-router-dom';
 
-const TopBar = ({ step, totalSteps, status }: { step: number, totalSteps: number, status: string }) => (
-  <div style={{
-    height: '64px',
-    borderBottom: '1px solid var(--border)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: '0 var(--space-40)',
-    background: 'var(--white)'
-  }}>
-    <div style={{ fontWeight: 600, fontSize: '18px' }}>Job Notification App</div>
-    <div style={{ fontSize: '14px', color: '#666' }}>Step {step} / {totalSteps}</div>
-    <div className={`badge ${status === 'Not Started' ? 'badge-not-started' :
-        status === 'In Progress' ? 'badge-in-progress' :
-          'badge-shipped'
-      }`}>{status}</div>
-  </div>
+const NavLink = ({ to, children, onClick }: { to: string, children: React.ReactNode, onClick?: () => void }) => {
+  const location = useLocation();
+  const isActive = location.pathname === to;
+
+  return (
+    <Link
+      to={to}
+      onClick={onClick}
+      style={{
+        textDecoration: 'none',
+        color: 'var(--text-primary)',
+        fontSize: '15px',
+        fontWeight: 500,
+        padding: 'var(--space-8) 0',
+        position: 'relative',
+        display: 'inline-block'
+      }}
+    >
+      {children}
+      {isActive && (
+        <div style={{
+          position: 'absolute',
+          bottom: '-2px',
+          left: 0,
+          right: 0,
+          height: '2px',
+          background: 'var(--accent)'
+        }} />
+      )}
+    </Link>
+  );
+};
+
+const Navigation = () => {
+  const [isOpen, setIsOpen] = useState(false);
+
+  const navItems = [
+    { label: 'Dashboard', path: '/dashboard' },
+    { label: 'Saved', path: '/saved' },
+    { label: 'Digest', path: '/digest' },
+    { label: 'Settings', path: '/settings' },
+    { label: 'Proof', path: '/proof' },
+  ];
+
+  return (
+    <nav style={{
+      height: '64px',
+      borderBottom: '1px solid var(--border)',
+      background: 'var(--white)',
+      position: 'sticky',
+      top: 0,
+      zIndex: 100
+    }}>
+      <div className="container" style={{
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between'
+      }}>
+        <Link to="/" style={{ textDecoration: 'none', color: 'var(--text-primary)', fontWeight: 600, fontSize: '18px' }}>
+          Job Notification App
+        </Link>
+
+        {/* Desktop Nav */}
+        <div className="desktop-nav" style={{ display: 'flex', gap: 'var(--space-24)' }}>
+          {navItems.map(item => (
+            <NavLink key={item.path} to={item.path}>{item.label}</NavLink>
+          ))}
+        </div>
+
+        {/* Mobile Hamburger Button */}
+        <button
+          onClick={() => setIsOpen(!isOpen)}
+          style={{
+            display: 'none',
+            background: 'none',
+            border: 'none',
+            padding: 'var(--space-8)',
+            cursor: 'pointer'
+          }}
+          className="mobile-toggle"
+        >
+          <div style={{ width: '24px', height: '2px', background: 'var(--text-primary)', margin: '4px 0' }} />
+          <div style={{ width: '24px', height: '2px', background: 'var(--text-primary)', margin: '4px 0' }} />
+          <div style={{ width: '24px', height: '2px', background: 'var(--text-primary)', margin: '4px 0' }} />
+        </button>
+      </div>
+
+      {/* Mobile Menu Dropdown */}
+      {isOpen && (
+        <div style={{
+          position: 'absolute',
+          top: '64px',
+          left: 0,
+          right: 0,
+          background: 'var(--white)',
+          borderBottom: '1px solid var(--border)',
+          padding: 'var(--space-24)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 'var(--space-16)',
+          zIndex: 99
+        }}>
+          {navItems.map(item => (
+            <NavLink key={item.path} to={item.path} onClick={() => setIsOpen(false)}>{item.label}</NavLink>
+          ))}
+        </div>
+      )}
+
+      <style>{`
+        @media (max-width: 768px) {
+          .desktop-nav { display: none !important; }
+          .mobile-toggle { display: block !important; }
+        }
+      `}</style>
+    </nav>
+  );
+};
+
+const PlaceholderPage = ({ title }: { title: string }) => (
+  <main className="container" style={{ padding: 'var(--space-64) 0' }}>
+    <h1 style={{ fontSize: '48px', marginBottom: 'var(--space-16)' }}>{title}</h1>
+    <p style={{ fontSize: '18px', color: '#666', maxWidth: 'var(--max-width-text)' }}>
+      This section will be built in the next step.
+    </p>
+  </main>
 );
 
-const ContextHeader = ({ title, subtitle }: { title: string, subtitle: string }) => (
-  <header style={{
-    padding: 'var(--space-64) var(--space-40) var(--space-40)',
-    maxWidth: '1280px',
-    margin: '0 auto'
-  }}>
-    <h1 style={{ fontSize: '48px', marginBottom: 'var(--space-16)' }}>{title}</h1>
-    <p style={{ fontSize: '18px', color: '#666', maxWidth: 'var(--max-width-text)' }}>{subtitle}</p>
-  </header>
+const NotFound = () => (
+  <main className="container" style={{ padding: 'var(--space-64) 0' }}>
+    <h1 style={{ fontSize: '48px', marginBottom: 'var(--space-16)' }}>Page Not Found</h1>
+    <p style={{ fontSize: '18px', color: '#666', maxWidth: 'var(--max-width-text)' }}>
+      The page you are looking for does not exist.
+    </p>
+    <Link to="/" style={{ color: 'var(--accent)', marginTop: 'var(--space-24)', display: 'inline-block' }}>
+      Return to Home
+    </Link>
+  </main>
 );
 
 const ProofFooter = () => (
@@ -36,7 +148,7 @@ const ProofFooter = () => (
     padding: 'var(--space-40)',
     background: 'var(--white)'
   }}>
-    <div className="container" style={{ display: 'flex', gap: 'var(--space-40)', justifyContent: 'center' }}>
+    <div className="container" style={{ display: 'flex', gap: 'var(--space-40)', justifyContent: 'center', flexWrap: 'wrap' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
         <input type="checkbox" checked readOnly />
         <span>UI Built</span>
@@ -59,95 +171,24 @@ const ProofFooter = () => (
 
 export default function App() {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-      <TopBar step={1} totalSteps={4} status="In Progress" />
+    <Router>
+      <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+        <Navigation />
 
-      <ContextHeader
-        title="Design System Foundation"
-        subtitle="This is the starting point for our Job Notification App. Every pixel is intentional, every space is planned."
-      />
+        <div style={{ flex: 1 }}>
+          <Routes>
+            <Route path="/" element={<PlaceholderPage title="Home" />} />
+            <Route path="/dashboard" element={<PlaceholderPage title="Dashboard" />} />
+            <Route path="/saved" element={<PlaceholderPage title="Saved" />} />
+            <Route path="/digest" element={<PlaceholderPage title="Digest" />} />
+            <Route path="/settings" element={<PlaceholderPage title="Settings" />} />
+            <Route path="/proof" element={<PlaceholderPage title="Proof" />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </div>
 
-      <main style={{
-        flex: 1,
-        display: 'grid',
-        gridTemplateColumns: '70% 30%',
-        gap: 'var(--space-40)',
-        padding: '0 var(--space-40) var(--space-64)',
-        maxWidth: '1280px',
-        margin: '0 auto',
-        width: '100%'
-      }}>
-        {/* Primary Workspace */}
-        <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-24)' }}>
-          <div className="card">
-            <h2 style={{ fontSize: '24px', marginBottom: 'var(--space-16)' }}>System Overview</h2>
-            <p className="text-block">
-              The Job Notification App design system is built on a foundation of calm and intentionality.
-              We avoid the noise of modern web design to focus on clarity and confidence.
-            </p>
-          </div>
-
-          <div className="card">
-            <h3 style={{ fontSize: '20px', marginBottom: 'var(--space-16)' }}>Interactive Elements</h3>
-            <div style={{ display: 'flex', gap: 'var(--space-16)' }}>
-              <button className="btn-primary">Primary Action</button>
-              <button className="btn-secondary">Secondary Action</button>
-            </div>
-          </div>
-
-          <div className="card">
-            <h3 style={{ fontSize: '20px', marginBottom: 'var(--space-16)' }}>Form Inputs</h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-16)', maxWidth: '400px' }}>
-              <input
-                type="text"
-                placeholder="Enter job title..."
-                style={{
-                  padding: 'var(--space-8) var(--space-16)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 'var(--radius)',
-                  outline: 'none'
-                }}
-              />
-              <input
-                type="email"
-                placeholder="Email address"
-                style={{
-                  padding: 'var(--space-8) var(--space-16)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 'var(--radius)',
-                  outline: 'none'
-                }}
-              />
-            </div>
-          </div>
-        </section>
-
-        {/* Secondary Panel */}
-        <aside style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-24)' }}>
-          <div className="card" style={{ background: 'var(--white)', position: 'sticky', top: 'var(--space-24)' }}>
-            <h3 style={{ fontSize: '18px', marginBottom: 'var(--space-16)' }}>Step Explanation</h3>
-            <p style={{ fontSize: '16px', color: '#666', marginBottom: 'var(--space-24)' }}>
-              Currently establishing the core tokens. This includes colors, typography, and spacing scales.
-            </p>
-
-            <div style={{
-              background: '#F0F0F0',
-              padding: 'var(--space-16)',
-              borderRadius: 'var(--radius)',
-              fontSize: '14px',
-              fontFamily: 'monospace',
-              marginBottom: 'var(--space-24)'
-            }}>
-              --accent: #8B0000;<br />
-              --bg: #F7F6F3;
-            </div>
-
-            <button className="btn-primary" style={{ width: '100%' }}>Copy Token Value</button>
-          </div>
-        </aside>
-      </main>
-
-      <ProofFooter />
-    </div>
+        <ProofFooter />
+      </div>
+    </Router>
   );
 }

@@ -1,7 +1,12 @@
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import type { ReactNode } from 'react';
 import { BrowserRouter as Router, Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom';
+import { jobs } from './jobsData';
+import type { Job } from './jobsData';
 
-const NavLink = ({ to, children, onClick }: { to: string, children: React.ReactNode, onClick?: () => void }) => {
+// --- Shared Components ---
+
+const NavLink = ({ to, children, onClick }: { to: string, children: ReactNode, onClick?: () => void }) => {
   const location = useLocation();
   const isActive = location.pathname === to;
 
@@ -120,6 +125,106 @@ const Navigation = () => {
   );
 };
 
+// --- Job Components ---
+
+const JobCard = ({ job, onSave, onOpen, isSaved }: { job: Job, onSave: (id: string) => void, onOpen: (job: Job) => void, isSaved: boolean }) => (
+  <div className="card" style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 'var(--space-16)' }}>
+      <div>
+        <h3 style={{ fontSize: '18px', fontWeight: 600, marginBottom: '4px' }}>{job.title}</h3>
+        <p style={{ color: 'var(--accent)', fontWeight: 500, fontSize: '14px' }}>{job.company}</p>
+      </div>
+      <div className={`badge ${job.source === 'LinkedIn' ? 'badge-shipped' : job.source === 'Naukri' ? 'badge-in-progress' : 'badge-not-started'}`} style={{ fontSize: '12px' }}>
+        {job.source}
+      </div>
+    </div>
+
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-8)', marginBottom: 'var(--space-16)', fontSize: '13px', color: '#666' }}>
+      <span>{job.location} • {job.mode}</span>
+      <span>|</span>
+      <span>Exp: {job.experience}</span>
+      <span>|</span>
+      <span>{job.salaryRange}</span>
+    </div>
+
+    <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <span style={{ fontSize: '12px', color: '#999' }}>{job.postedDaysAgo === 0 ? 'Today' : `${job.postedDaysAgo} days ago`}</span>
+      <div style={{ display: 'flex', gap: 'var(--space-8)' }}>
+        <button className="btn-secondary" onClick={() => onOpen(job)} style={{ padding: '4px 12px', fontSize: '13px' }}>View</button>
+        <button
+          className="btn-secondary"
+          onClick={() => onSave(job.id)}
+          style={{
+            padding: '4px 12px',
+            fontSize: '13px',
+            backgroundColor: isSaved ? 'rgba(139,0,0,0.1)' : 'transparent',
+            borderColor: 'var(--accent)'
+          }}
+        >
+          {isSaved ? 'Saved' : 'Save'}
+        </button>
+        <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" className="btn-primary" style={{ padding: '4px 12px', fontSize: '13px', textDecoration: 'none' }}>Apply</a>
+      </div>
+    </div>
+  </div>
+);
+
+const JobModal = ({ job, onClose }: { job: Job, onClose: () => void }) => (
+  <div style={{
+    position: 'fixed',
+    top: 0, left: 0, right: 0, bottom: 0,
+    background: 'rgba(0,0,0,0.5)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1000,
+    padding: 'var(--space-24)'
+  }} onClick={onClose}>
+    <div className="card" style={{ maxWidth: '720px', width: '100%', maxHeight: '90vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 'var(--space-24)' }}>
+        <div>
+          <h1 style={{ fontSize: '32px', marginBottom: 'var(--space-8)' }}>{job.title}</h1>
+          <h2 style={{ fontSize: '20px', color: 'var(--accent)', fontFamily: 'var(--font-sans)', fontWeight: 600 }}>{job.company}</h2>
+        </div>
+        <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '24px', cursor: 'pointer' }}>×</button>
+      </div>
+
+      <div style={{ display: 'flex', gap: 'var(--space-24)', marginBottom: 'var(--space-24)', padding: 'var(--space-16) 0', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
+        <div>
+          <label style={{ fontSize: '12px', color: '#999', display: 'block', textTransform: 'uppercase' }}>Location</label>
+          <span style={{ fontWeight: 500 }}>{job.location} ({job.mode})</span>
+        </div>
+        <div>
+          <label style={{ fontSize: '12px', color: '#999', display: 'block', textTransform: 'uppercase' }}>Experience</label>
+          <span style={{ fontWeight: 500 }}>{job.experience}</span>
+        </div>
+        <div>
+          <label style={{ fontSize: '12px', color: '#999', display: 'block', textTransform: 'uppercase' }}>Salary</label>
+          <span style={{ fontWeight: 500 }}>{job.salaryRange}</span>
+        </div>
+      </div>
+
+      <div style={{ marginBottom: 'var(--space-24)' }}>
+        <h3 style={{ fontSize: '18px', marginBottom: 'var(--space-8)' }}>Required Skills</h3>
+        <div style={{ display: 'flex', gap: 'var(--space-8)', flexWrap: 'wrap' }}>
+          {job.skills.map(s => <span key={s} className="badge badge-not-started" style={{ borderRadius: '4px' }}>{s}</span>)}
+        </div>
+      </div>
+
+      <div style={{ marginBottom: 'var(--space-40)' }}>
+        <h3 style={{ fontSize: '18px', marginBottom: 'var(--space-8)' }}>Description</h3>
+        <p style={{ lineHeight: '1.8', color: '#444' }}>{job.description}</p>
+      </div>
+
+      <div style={{ display: 'flex', gap: 'var(--space-16)' }}>
+        <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" className="btn-primary" style={{ flex: 1, textAlign: 'center', textDecoration: 'none', padding: 'var(--space-16)' }}>Apply for this role</a>
+      </div>
+    </div>
+  </div>
+);
+
+// --- Pages ---
+
 const LandingPage = () => {
   const navigate = useNavigate();
   return (
@@ -131,6 +236,158 @@ const LandingPage = () => {
       <button className="btn-primary" onClick={() => navigate('/settings')} style={{ fontSize: '18px', padding: 'var(--space-16) var(--space-40)' }}>
         Start Tracking
       </button>
+    </main>
+  );
+};
+
+const DashboardPage = () => {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [locationFilter, setLocationFilter] = useState('');
+  const [modeFilter, setModeFilter] = useState('');
+  const [expFilter, setExpFilter] = useState('');
+  const [sourceFilter, setSourceFilter] = useState('');
+  const [sortBy, setSortBy] = useState('Latest');
+  const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+  const [savedJobIds, setSavedJobIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    const saved = localStorage.getItem('savedJobs');
+    if (saved) setSavedJobIds(JSON.parse(saved));
+  }, []);
+
+  const handleSave = (id: string) => {
+    const newSaved = savedJobIds.includes(id)
+      ? savedJobIds.filter(i => i !== id)
+      : [...savedJobIds, id];
+    setSavedJobIds(newSaved);
+    localStorage.setItem('savedJobs', JSON.stringify(newSaved));
+  };
+
+  const filteredJobs = useMemo(() => {
+    return jobs
+      .filter(job => {
+        const matchesSearch = job.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          job.company.toLowerCase().includes(searchTerm.toLowerCase());
+        const matchesLocation = !locationFilter || job.location.includes(locationFilter);
+        const matchesMode = !modeFilter || job.mode === modeFilter;
+        const matchesExp = !expFilter || job.experience === expFilter;
+        const matchesSource = !sourceFilter || job.source === sourceFilter;
+        return matchesSearch && matchesLocation && matchesMode && matchesExp && matchesSource;
+      })
+      .sort((a, b) => {
+        if (sortBy === 'Latest') return a.postedDaysAgo - b.postedDaysAgo;
+        return 0;
+      });
+  }, [searchTerm, locationFilter, modeFilter, expFilter, sourceFilter, sortBy]);
+
+  return (
+    <main className="container" style={{ padding: 'var(--space-40) 0' }}>
+      <h1 style={{ fontSize: '40px', marginBottom: 'var(--space-24)' }}>Dashboard</h1>
+
+      {/* Filter Bar */}
+      <div className="card" style={{ marginBottom: 'var(--space-40)', display: 'flex', flexWrap: 'wrap', gap: 'var(--space-16)' }}>
+        <input
+          type="text"
+          placeholder="Keyword search..."
+          value={searchTerm}
+          onChange={e => setSearchTerm(e.target.value)}
+          style={{ flex: '1 1 200px', padding: 'var(--space-12)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', outline: 'none' }}
+        />
+        <select value={locationFilter} onChange={e => setLocationFilter(e.target.value)} style={{ padding: 'var(--space-12)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', outline: 'none', background: 'white' }}>
+          <option value="">All Locations</option>
+          <option value="Bangalore">Bangalore</option>
+          <option value="Pune">Pune</option>
+          <option value="Hyderabad">Hyderabad</option>
+          <option value="Chennai">Chennai</option>
+          <option value="Anywhere">Remote</option>
+        </select>
+        <select value={modeFilter} onChange={e => setModeFilter(e.target.value)} style={{ padding: 'var(--space-12)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', outline: 'none', background: 'white' }}>
+          <option value="">All Modes</option>
+          <option value="Remote">Remote</option>
+          <option value="Hybrid">Hybrid</option>
+          <option value="Onsite">Onsite</option>
+        </select>
+        <select value={expFilter} onChange={e => setExpFilter(e.target.value)} style={{ padding: 'var(--space-12)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', outline: 'none', background: 'white' }}>
+          <option value="">All Experience</option>
+          <option value="Fresher">Fresher</option>
+          <option value="0-1">0-1 Year</option>
+          <option value="1-3">1-3 Years</option>
+          <option value="3-5">3-5 Years</option>
+        </select>
+        <select value={sourceFilter} onChange={e => setSourceFilter(e.target.value)} style={{ padding: 'var(--space-12)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', outline: 'none', background: 'white' }}>
+          <option value="">All Sources</option>
+          <option value="LinkedIn">LinkedIn</option>
+          <option value="Naukri">Naukri</option>
+          <option value="Indeed">Indeed</option>
+        </select>
+        <select value={sortBy} onChange={e => setSortBy(e.target.value)} style={{ padding: 'var(--space-12)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', outline: 'none', background: 'white' }}>
+          <option value="Latest">Latest First</option>
+        </select>
+      </div>
+
+      {filteredJobs.length > 0 ? (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 'var(--space-24)' }}>
+          {filteredJobs.map(job => (
+            <JobCard
+              key={job.id}
+              job={job}
+              onSave={handleSave}
+              onOpen={setSelectedJob}
+              isSaved={savedJobIds.includes(job.id)}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="card" style={{ textAlign: 'center', padding: 'var(--space-64)' }}>
+          <p style={{ fontSize: '18px', color: '#666' }}>No jobs match your search.</p>
+        </div>
+      )}
+
+      {selectedJob && <JobModal job={selectedJob} onClose={() => setSelectedJob(null)} />}
+    </main>
+  );
+};
+
+const SavedPage = () => {
+  const [savedJobs, setSavedJobs] = useState<Job[]>([]);
+  const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+
+  useEffect(() => {
+    const savedIds = JSON.parse(localStorage.getItem('savedJobs') || '[]');
+    setSavedJobs(jobs.filter(j => savedIds.includes(j.id)));
+  }, []);
+
+  const handleUnsave = (id: string) => {
+    const newSaved = savedJobs.filter(j => j.id !== id);
+    setSavedJobs(newSaved);
+    localStorage.setItem('savedJobs', JSON.stringify(newSaved.map(j => j.id)));
+  };
+
+  return (
+    <main className="container" style={{ padding: 'var(--space-40) 0' }}>
+      <h1 style={{ fontSize: '40px', marginBottom: 'var(--space-24)' }}>Saved Jobs</h1>
+
+      {savedJobs.length > 0 ? (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 'var(--space-24)' }}>
+          {savedJobs.map(job => (
+            <JobCard
+              key={job.id}
+              job={job}
+              onSave={handleUnsave}
+              onOpen={setSelectedJob}
+              isSaved={true}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="card" style={{ padding: 'var(--space-64)', borderStyle: 'dashed', textAlign: 'center' }}>
+          <p style={{ fontSize: '18px', color: '#666' }}>
+            Your shortlisted opportunities will appear here. Start by exploring the dashboard once data is available.
+          </p>
+        </div>
+      )}
+
+      {selectedJob && <JobModal job={selectedJob} onClose={() => setSelectedJob(null)} />}
     </main>
   );
 };
@@ -207,28 +464,6 @@ const SettingsPage = () => (
 
         <button className="btn-primary" style={{ marginTop: 'var(--space-16)' }}>Save Preferences</button>
       </div>
-    </div>
-  </main>
-);
-
-const DashboardPage = () => (
-  <main className="container" style={{ padding: 'var(--space-64) 0' }}>
-    <h1 style={{ fontSize: '48px', marginBottom: 'var(--space-16)' }}>Dashboard</h1>
-    <div className="card" style={{ textAlign: 'center', padding: 'var(--space-64) var(--space-40)' }}>
-      <p style={{ fontSize: '18px', color: '#666' }}>
-        No jobs yet. In the next step, you will load a realistic dataset.
-      </p>
-    </div>
-  </main>
-);
-
-const SavedPage = () => (
-  <main className="container" style={{ padding: 'var(--space-64) 0' }}>
-    <h1 style={{ fontSize: '48px', marginBottom: 'var(--space-16)' }}>Saved Jobs</h1>
-    <div className="card" style={{ padding: 'var(--space-40)', borderStyle: 'dashed' }}>
-      <p style={{ fontSize: '18px', color: '#666' }}>
-        Your shortlisted opportunities will appear here. Start by exploring the dashboard once data is available.
-      </p>
     </div>
   </main>
 );
